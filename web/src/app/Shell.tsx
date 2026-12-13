@@ -42,6 +42,7 @@ import { usePhoneOwnBar } from '../phone/chrome'
 import { usePhoneChrome } from './useScrollDirection'
 import { QuickAddSheet, requestQuickAddSheet, useQuickAddSheet } from './QuickAddSheet'
 import { PanelHost } from './PanelHost'
+import { docksOn } from './calendar/dockRoutes'
 import { useRoomFold } from './useRoomFold'
 import { TaskPage } from './TaskPage'
 import { logicalToday, watchViewerZone } from '../lib/dates'
@@ -151,6 +152,8 @@ const GoalsScreen = lazy(() => import('./goals/GoalsScreen'))
 const HabitFormHost = lazy(() => import('./habits/HabitForm'))
 // Calendar, Settings and Import are not on the Inbox's first screen: each loads on first visit.
 const CalendarView = lazy(() => import('./CalendarView').then((m) => ({ default: m.CalendarView })))
+// The calendar dock beside list pages (plandem), loaded with the first list page that shows it.
+const CalendarDock = lazy(() => import('./calendar/CalendarDock'))
 const SettingsView = lazy(() => import('./SettingsView').then((m) => ({ default: m.SettingsView })))
 // Loaded once the app is idle, and then rendered without Suspense: a lazy component suspends on
 // its first render even when its chunk is in, and React 19 holds a revealed boundary ~300 ms.
@@ -483,6 +486,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
         )}
       </main>
       <PanelBoundary><PanelHost user={user} /></PanelBoundary>
+      {docksOn(route) && <PanelBoundary><Suspense fallback={null}><CalendarDock route={route} /></Suspense></PanelBoundary>}
       {framed.hosted && <FramedChrome onSearch={openPalette} onDrawer={openDrawer} onQuickAdd={() => (route.view === 'notes' ? navigate({ view: 'notes', create: true }) : requestQuickAddSheet())} chrome={{ shown: phoneChrome, minimised: phoneChrome && minimised, add: addRoom, addTask: addRoom && route.view !== 'notes' }} insetBottom={framed.insetBottom} />}
       {phoneChrome && !framed.hosted && <TabBar route={route} onSearch={openPalette} minimised={minimised} withAdd={addRoom || addOpen} />}
       {(addRoom || addOpen) && !framed.hosted && <AddButton ref={addButton} open={addOpen} away={minimised && !addOpen} note={route.view === 'notes' && !addOpen}

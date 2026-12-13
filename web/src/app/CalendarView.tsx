@@ -135,7 +135,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const allTasks = useMemo(() => rawTasks.map((tk) => viewedTask(tk, zone)), [rawTasks, zone])
   const rawMap = useMemo(() => new Map(rawTasks.map((item) => [item.id, item])), [rawTasks])
   const taskMap = useMemo(() => new Map(allTasks.map((task) => [task.id, task])), [allTasks])
-  const chrome = useCalendarChrome(allTasks, projects, { projections: true }) // Colour by, the filter, the project scope, adding with the pointer (calendar-clarity)
+  const chrome = useCalendarChrome(allTasks, projects, { projections: true }), dock = chrome.scope?.dock // Colour by, the filter, the project scope, adding with the pointer (calendar-clarity)
   const shown = useMemo(() => calendarTasks(allTasks, projects, dates[0], dates[dates.length - 1], showCompleted), [allTasks, projects, dates, showCompleted])
   const { drawn, hidden, deadlines } = useDrawn(chrome, shown, allTasks, projects, dates[0], dates[dates.length - 1]) // capacity counts `shown`, the grid draws `drawn` (D4)
 
@@ -168,7 +168,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // Below 640 px the Week is a vertical agenda grouped by day (time-blocking "Week on a phone").
   const wide = useWide()
   // The Calendar destination remembers Day or Week on this device (ux-overhaul).
-  useEffect(() => rememberCalendarMode(mode), [mode])
+  useEffect(() => { if (!dock) rememberCalendarMode(mode) }, [mode, dock])
 
   // Start at the grid start hour; the hours before and after stay reachable by scrolling.
   // Only the time grid: the phone agenda is a list of days and starts at its first day.
@@ -226,7 +226,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   // actions read the latest handlers through this ref.
   const planActions = useRef<PlanActions>({ onPointerDown: () => {}, onPlace: () => {}, onOpen: () => {} })
   usePlanActions(planActions)
-  const { planOpen, togglePlan } = usePlanPanel()
+  const { planOpen, togglePlan } = usePlanPanel(!dock)
 
   const go = useCalendarGo()
   const goTo = useCallback((d: string) => go(mode, d === today ? undefined : d), [go, mode, today])
@@ -245,7 +245,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const dragStart: typeof startDrag = useCallback((...args) => { if (!previewing) startDrag(...args) }, [previewing, startDrag])
 
   useCalendarKeys({
-    mode, anchor, today, nowMinutes, prefs, days, order, taskMap, selectedId, setSelectedId, openId, setOpenId, canEdit: useSpanEditable(),
+    mode, anchor, today, nowMinutes, prefs, days, order, taskMap, selectedId, setSelectedId, openId, setOpenId, canEdit: useSpanEditable(), within: dock?.within,
     placing, setPlacing, expanded, setExpanded, commit, startPlacing, goTo, follow, slots: slotIndex, events, commitEvent,
     replan: previewing ? { apply: rp.apply, cancel: rp.cancel } : null,
     // `q` adds on the focused day without a time (calendar-clarity D2).
@@ -312,7 +312,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const overflow = <>
     <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} menu />
     <CalendarCompletedToggle shown={showCompleted} />{mode === 'day' && <DayCountItems prefs={prefs} />}
-    <MenuItem label={planOpen ? t('Hide the planning list') : t('Plan from a list')} icon="list" description={t('Drag tasks onto a time, or press s on one')} onSelect={() => chrome.plan(planOpen, togglePlan)} />
+    {!dock && <MenuItem label={planOpen ? t('Hide the planning list') : t('Plan from a list')} icon="list" description={t('Drag tasks onto a time, or press s on one')} onSelect={() => chrome.plan(planOpen, togglePlan)} />}
     {rp.missed > 0 && !previewing && <MenuItem label={t('Re-plan the rest of the day')} icon="calendar-clock" data-replan-item onSelect={rp.start} />}
     <MenuItem label={t('Frames…')} icon="rows-2" description={t('Shade the hours you keep for one kind of work')} data-frames-item onSelect={() => requestFrames()} />
     <MenuItem label={t('New slot')} icon="layers" description={t('One block for several small tasks')} data-new-slot onSelect={newSlotHere} />
@@ -336,7 +336,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
 
         {/* Focusable, so the grid scrolls with the keyboard even when no block is in view (axe scrollable-region-focusable). */}
         <div ref={scroller} className="add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
-          data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'week' ? t('Week calendar') : t('Day calendar')}>
+          data-calendar-scroller data-main-scroller={dock ? undefined : ''} data-scroll-x tabIndex={0} role="region" aria-label={mode === 'week' ? t('Week calendar') : t('Day calendar')}>
           {mode === 'week' && !wide ? (
             <WeekAgenda days={days} today={today} frames={frames} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} selectedId={selectedId} subMap={feeds.subMap} zone={zone}
               onSelect={select} onOpen={open} onAdd={(d) => chrome.add.add({ date: d })} />

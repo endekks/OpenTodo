@@ -18,9 +18,15 @@ export interface CalendarHeaderParts {
 }
 
 export interface CalendarScope {
-  projectId: string
-  /** The project and its sub-projects. */
-  projectIds: ReadonlySet<string>
+  /** The project the calendar is shown in; null in the calendar dock (plandem), which shows every project. */
+  projectId: string | null
+  /** The project and its sub-projects; null: no narrowing. */
+  projectIds: ReadonlySet<string> | null
+  /**
+   * The calendar dock beside a list page (plandem): the view leaves the page's keys, the
+   * planning list and the remembered Calendar range alone, and its keys answer only inside `within`.
+   */
+  dock?: { within: () => HTMLElement | null }
   /** Goes to a mode and an anchor date inside the project page. */
   go: (mode: CalendarRangeMode, date?: string) => void
   /** The project page's header, with the calendar's parts in it. */

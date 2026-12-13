@@ -10,6 +10,7 @@ import { resettable } from '../lib/moduleState'
 import { onTestTeardown } from '../lib/testTeardown'
 import type { Task } from '../lib/types'
 import { navigate, routePath } from './router'
+import { dockShown } from './calendar/dockState'
 import { openTaskPage } from './taskTrail'
 import { armGPrefix, clearPrefix, isPrefixPending, pendingPrefix } from './shortcuts/dispatch'
 
@@ -96,6 +97,8 @@ export function openReplan(inCalendar: boolean): void {
 /** `s` on a list row: open the Day view (on the task's date, else today) in placement mode for it. */
 export function placeInDay(task: Pick<Task, 'id' | 'due'>, today: string): void {
   placement.request(task.id)
+  // The calendar dock beside the list takes it in place (plandem).
+  if (dockShown.get()) return
   const date = localDate(task.due)
   navigate({ view: 'day', date: date && date !== today ? date : undefined })
 }

@@ -74,6 +74,8 @@ export interface CalendarKeyContext {
   onQuickAdd?: (date: string) => void
   /** Whether the user may move a task (multi-day-tasks D4: a viewer's spans do not move). */
   canEdit?: (task: Task) => boolean
+  /** The calendar dock (plandem): the keys answer only while focus is inside this element. */
+  within?: () => HTMLElement | null
   /** Changeable events by block id (calendar-event-edits D7), and how a key changes one. */
   events?: Map<string, GridEvent>
   commitEvent?: (id: string, target: DropTarget | 'delete', settle?: number) => void
@@ -238,5 +240,5 @@ export function useCalendarKeys(c: CalendarKeyContext) {
       act(completeWithUndo(task.id, true))
       setSelectedId(order[idx + 1] ?? order[idx - 1] ?? null)
     }),
-  })
+  }, c.within ? { within: c.within } : {})
 }
