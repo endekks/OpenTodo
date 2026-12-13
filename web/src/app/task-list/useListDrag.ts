@@ -15,6 +15,8 @@ import { withListTransition } from '../motion'
 import { dropTarget, sameDrop, zoneUnder, type DropAt } from '../listDrop'
 import { gapAround, gapDepths, gapRow, gapTarget, indentStep, pointedDepth } from './dropDepth'
 import { dropTasks } from '../taskDrop'
+import { CALENDAR_DOCK_DROP, dockDropAt, placeOnDock } from '../calendar/dockDrop'
+import { dockHover } from '../calendar/dockState'
 import { showBulkToast, showUndoToast } from '../bulk/toastStore'
 import type { ViewPlacement } from '../../lib/viewOrder'
 import { t } from '../../lib/i18n'
@@ -156,6 +158,8 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
       press: row,
       onHoldRelease: grip ? undefined : (x, y) => dragState.current.openRowMenu(task, x, y, row),
       onMove: (target, x, y) => {
+        // Over the calendar dock (plandem): the time it would take, previewed on the grid.
+        dockHover.set(target === `drop:${CALENDAR_DOCK_DROP}` ? dockDropAt(x, y) : null)
         // Over a sidebar target the list shows no drop line (the target shows its ring).
         const now = dragState.current
         if (now.today) {
@@ -203,6 +207,12 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
         if (target.startsWith('drop:')) {
           if (contextual || readOnly?.(task) || rs.some((r) => r.task.id === task.id && r.contextual)) return
           const ids = ticked?.has(task.id) ? [...ticked] : [task.id]
+          // The calendar dock (plandem): the day and the quarter hour under the release.
+          if (target === `drop:${CALENDAR_DOCK_DROP}`) {
+            const at = dockDropAt(x, y)
+            if (at) act(withListTransition(ids.length, () => placeOnDock(ids, at)))
+            return
+          }
           act(withListTransition(ids.length, () => dropTasks(target.slice('drop:'.length), ids)))
           return
         }
@@ -271,7 +281,7 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
         if (manual || dragState.current.today) return
         if (document.elementFromPoint(x, y)?.closest('[data-task-id]')) showBulkToast(t('Lists sorted by date or priority keep their order.'), null)
       },
-      onEnd: () => { show(null); setDropGroup(null); showColumn(null); setDraggingId(null) },
+      onEnd: () => { dockHover.set(null); show(null); setDropGroup(null); showColumn(null); setDraggingId(null) },
     })
   }, [manual, moveToSection, onDropped, onReorder, onDragStart])
 

@@ -96,12 +96,13 @@ function closePlan(): void {
  * arrival from 1024 px the list opens again when it was left open and the slot is empty
  * (D3). Only the user's own open and close are remembered (D2).
  */
-export function usePlanPanel(): { planOpen: boolean; togglePlan: () => void } {
+export function usePlanPanel(reopen = true): { planOpen: boolean; togglePlan: () => void } {
   const planOpen = usePanelOccupantKey() === PLAN_PANEL
   const wide = useMediaQuery(SPLIT_QUERY)
+  // The calendar dock (plandem) never reopens it: the slot beside a list holds the task details.
   useEffect(() => {
-    if (wide && readPlanOpen() && !panelOccupant()) openPanel(PLAN_PANEL, () => <PlanPanel />)
-  }, [wide])
+    if (reopen && wide && readPlanOpen() && !panelOccupant()) openPanel(PLAN_PANEL, () => <PlanPanel />)
+  }, [wide, reopen])
   const togglePlan = () => {
     if (planOpen) return closePlan()
     openPlanPanel()
