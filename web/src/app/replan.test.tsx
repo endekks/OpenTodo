@@ -40,7 +40,7 @@ beforeEach(async () => {
   localStorage.clear()
   stubMedia(1280)
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
-  await setMeta(GRID_PREFS_META_KEY, { startHour: 6, endHour: 22, dayLength: 480, planDays: 14, countEvents: false })
+  await setMeta(GRID_PREFS_META_KEY, { startHour: 6, endHour: 22, dayLength: 480, planDays: 14, dayCount: 1, countEvents: false })
 })
 afterEach(() => {
   vi.useRealTimers()

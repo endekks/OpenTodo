@@ -398,11 +398,13 @@ export interface GridPrefs {
   dayLength: number
   /** Days the Plan shows (planner-view D7, quarter-view-and-plan-spans): a whole number from 1 to 90. */
   planDays: number
+  /** Days the Day view's time grid shows side by side (plandem): a whole number from 1 to 7. */
+  dayCount: number
   /** "Count meetings in capacity" (meeting-aware-capacity D2): busy event minutes join Day, Week and Month capacity. */
   countEvents: boolean
 }
 
-export const DEFAULT_GRID_PREFS: GridPrefs = { startHour: 6, endHour: 22, dayLength: 480, planDays: 14, countEvents: false }
+export const DEFAULT_GRID_PREFS: GridPrefs = { startHour: 6, endHour: 22, dayLength: 480, planDays: 14, dayCount: 1, countEvents: false }
 export const GRID_PREFS_META_KEY = 'calendar.grid'
 
 /** The shortest and longest Plan span a device may store (quarter-view-and-plan-spans D4): two days to a quarter.
@@ -413,6 +415,16 @@ export const MAX_PLAN_DAYS = 90
 /** Whether a stored or typed value is a Plan span we can draw. */
 export function validPlanDays(n: unknown): n is number {
   return typeof n === 'number' && Number.isInteger(n) && n >= MIN_PLAN_DAYS && n <= MAX_PLAN_DAYS
+}
+
+/** The most days the Day view's grid shows at once (plandem); past a week, Week or Plan fits better. */
+export const MAX_DAY_COUNT = 7
+/** The day counts the Day view's menu offers. */
+export const DAY_COUNTS: readonly number[] = [1, 2, 3, 5, 7]
+
+/** Whether a stored value is a day count the Day view can draw. */
+export function validDayCount(n: unknown): n is number {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MAX_DAY_COUNT
 }
 
 /** Coerce a stored value into valid preferences; anything missing or invalid takes its default. */
@@ -429,5 +441,6 @@ export function normalizeGridPrefs(raw: unknown): GridPrefs {
   }
   const dayLength = int(r.dayLength, SLOT_MINUTES, DAY_MINUTES) ?? DEFAULT_GRID_PREFS.dayLength
   const planDays = validPlanDays(r.planDays) ? r.planDays : DEFAULT_GRID_PREFS.planDays
-  return { startHour, endHour, dayLength, planDays, countEvents: r.countEvents === true }
+  const dayCount = validDayCount(r.dayCount) ? r.dayCount : DEFAULT_GRID_PREFS.dayCount
+  return { startHour, endHour, dayLength, planDays, dayCount, countEvents: r.countEvents === true }
 }

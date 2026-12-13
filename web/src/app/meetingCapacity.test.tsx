@@ -42,7 +42,7 @@ async function seed(events: CalendarEvent[], { count = true, window = { from: '2
   await db.calendarSubscriptions.put(sub)
   await db.calendarEvents.bulkPut(events)
   await setMeta('calendar.events.window', { ...window, fetchedAt: Date.now() })
-  await setMeta(GRID_PREFS_META_KEY, { startHour: 6, endHour: 22, dayLength: 480, planDays: 14, countEvents: count })
+  await setMeta(GRID_PREFS_META_KEY, { startHour: 6, endHour: 22, dayLength: 480, planDays: 14, dayCount: 1, countEvents: count })
 }
 
 const capacity = (root: ParentNode) => root.querySelector<HTMLElement>(`[data-day-header="${DAY}"] [data-capacity]`)

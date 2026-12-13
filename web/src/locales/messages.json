@@ -111,6 +111,7 @@
     "web/src/app/OAuthClients.tsx"
   ],
   "1 day": [
+    "web/src/app/CalendarView.tsx",
     "web/src/app/WorkspaceInvites.tsx"
   ],
   "1 day before": [
@@ -11399,6 +11400,7 @@
     "web/src/lib/sectorNames.ts"
   ],
   "Next {n} days": [
+    "web/src/app/CalendarView.tsx",
     "web/src/app/PlanView.tsx"
   ],
   "Next, Android asks for your location: allow it, then choose Allow all the time.": [
@@ -14294,6 +14296,9 @@
   "Previous week": [
     "web/src/app/CalendarView.tsx",
     "web/src/app/PlanView.tsx"
+  ],
+  "Previous {n} days": [
+    "web/src/app/CalendarView.tsx"
   ],
   "Primary": [
     "web/src/app/Sidebar.tsx"
@@ -27066,6 +27071,7 @@
     "web/src/app/OAuthClients.tsx"
   ],
   "{n} days": [
+    "web/src/app/CalendarView.tsx",
     "web/src/app/PlanView.tsx"
   ],
   "{n} days ago": [
