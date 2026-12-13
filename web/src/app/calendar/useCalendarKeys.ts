@@ -222,8 +222,8 @@ export function useCalendarKeys(c: CalendarKeyContext) {
     }),
     'calendar.next': unlessPlacing(() => setSelectedId(order[Math.min(order.length - 1, idx + 1)] ?? null)),
     'calendar.prev': unlessPlacing(() => setSelectedId(order[Math.max(0, idx - 1)] ?? null)),
-    'calendar.range-prev': unlessPlacing(() => c.goTo(addDaysISO(anchor, mode === 'day' ? -1 : -7))),
-    'calendar.range-next': unlessPlacing(() => c.goTo(addDaysISO(anchor, mode === 'day' ? 1 : 7))),
+    'calendar.range-prev': unlessPlacing(() => c.goTo(addDaysISO(anchor, mode === 'day' ? -c.prefs.dayCount : -7))),
+    'calendar.range-next': unlessPlacing(() => c.goTo(addDaysISO(anchor, mode === 'day' ? c.prefs.dayCount : 7))),
     'calendar.today': unlessPlacing(() => c.goTo(today)),
     // Keyboard twin of dropping on the lane: keep the date, clear the time.
     'calendar.unschedule': unlessPlacing(() => { if (!task?.due || task.completed_at || !block) return false; edit(task.id, (tk) => (tk.due ? { due: { date: tk.due.date } } : null)) }),

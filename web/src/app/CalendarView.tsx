@@ -8,7 +8,8 @@ import { Button, DESKTOP_HEADER_QUERY, MenuItem, PageBody, useMediaQuery } from 
 import { CalendarLoading } from './calendar/calendarLoading'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { lazy } from '../lib/lazy'
-import { calendarTasks, DEFAULT_BLOCK_MINUTES, formatTime as toHHMM, placementStart, weekDates, type GridPrefs } from '../lib/calendar'
+import { calendarTasks, DAY_COUNTS, DEFAULT_BLOCK_MINUTES, formatTime as toHHMM, placementStart, weekDates, type GridPrefs } from '../lib/calendar'
+import { spanDates } from '../lib/plan'
 import { fitInFrame, frameTarget, framesByDate, useFrames, type PlacedFrame } from '../lib/frames'
 import { clampSlotMinutes, slotAt, slotKey, slotName, type SlotView } from '../lib/slots'
 import { calendarDays, calendarOrder, type DayData } from '../lib/calendarDays'
@@ -17,6 +18,7 @@ import { CalendarsToggle } from './calendar/CalendarsToggle'
 import { addDaysISO, dueFromView, formatDate, formatShort, viewedTask } from '../lib/dates'
 import { formatMinutes } from '../lib/duration'
 import { getTask, readGridPrefs, useCalendarShowCompleted, useGridPrefs, useLiveProjects } from '../lib/liveData'
+import { saveGridPrefs } from '../lib/localData'
 import type { CalendarSubscription, EventCommand, Task } from '../lib/types'
 import { isEventDrag, useCalendarDrag, type DragState, type DropTarget } from './calendarDrag'
 import { useCalendarEvents } from './calendar/eventActions'
@@ -120,8 +122,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const anchor = date ?? today
   // The Week view starts on the preferred first day (date-time-preferences D5).
   const { resolved } = useDateTimeFormat()
-  const dates = useMemo(() => (mode === 'day' ? [anchor] : weekDates(anchor, resolved.weekStart)), [mode, anchor, resolved.weekStart])
   const prefs = useGridPrefs()
+  const dates = useMemo(() => (mode === 'day' ? spanDates(anchor, prefs.dayCount) : weekDates(anchor, resolved.weekStart)), [mode, anchor, prefs.dayCount, resolved.weekStart]) // Day: 1–7 days (plandem)
   const showCompleted = useCalendarShowCompleted()
 
   const projects = useLiveProjects()
@@ -265,9 +267,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     }
   }, [selectedId, days])
 
-  const title = mode === 'day'
+  const title = dates.length === 1
     ? formatDate(anchor, 'heading', resolved)
-    : `${formatShort(dates[0])} – ${formatShort(dates[6])}`
+    : `${formatShort(dates[0])} – ${formatShort(dates[dates.length - 1])}`
   const dragTask = drag ? taskMap.get(drag.taskId) : undefined
   const dragSlot = drag ? slotIndex.get(drag.taskId) : undefined
   // Placing over a slot: Shift+Enter adds the task to it (calendar-slots D7).
@@ -296,7 +298,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
     onEscape: () => { if (!placing) return false; setPlacing(null); return true },
   }
   const select = (id: string) => setSelectedId(id), open = (id: string) => { setSelectedId(id); setOpenId(id) }
-  const step = (dir: 1 | -1) => goTo(addDaysISO(anchor, (mode === 'day' ? 1 : 7) * dir))
+  const step = (dir: 1 | -1) => goTo(addDaysISO(anchor, dates.length * dir))
   const { color: { hueOf } } = chrome, gestures: AddGestures | undefined = previewing ? undefined : chrome.add
 
   const status = previewing && desktopHead
@@ -309,7 +311,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const meta = chrome.chip ? <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-2">{chrome.chip}{status}</span> : status
   const overflow = <>
     <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} menu />
-    <CalendarCompletedToggle shown={showCompleted} />
+    <CalendarCompletedToggle shown={showCompleted} />{mode === 'day' && <DayCountItems prefs={prefs} />}
     <MenuItem label={planOpen ? t('Hide the planning list') : t('Plan from a list')} icon="list" description={t('Drag tasks onto a time, or press s on one')} onSelect={() => chrome.plan(planOpen, togglePlan)} />
     {rp.missed > 0 && !previewing && <MenuItem label={t('Re-plan the rest of the day')} icon="calendar-clock" data-replan-item onSelect={rp.start} />}
     <MenuItem label={t('Frames…')} icon="rows-2" description={t('Shade the hours you keep for one kind of work')} data-frames-item onSelect={() => requestFrames()} />
@@ -319,9 +321,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
   const rangeActions = <>
             <CalendarsToggle shown={feeds.eventsShown} subs={feeds.subs} />
             <span className="flex items-center" role="group" aria-label={t('Range')}>
-              <Button variant="ghost" size="sm" icon="chevron-left" aria-label={mode === 'day' ? t('Previous day') : t('Previous week')} onClick={() => step(-1)} />
+              <Button variant="ghost" size="sm" icon="chevron-left" aria-label={stepLabel(-1, mode, dates.length)} onClick={() => step(-1)} />
               <Button variant="ghost" size="sm" onClick={() => goTo(today)}>{t('Today')}</Button>
-              <Button variant="ghost" size="sm" icon="chevron-right" aria-label={mode === 'day' ? t('Next day') : t('Next week')} onClick={() => step(1)} />
+              <Button variant="ghost" size="sm" icon="chevron-right" aria-label={stepLabel(1, mode, dates.length)} onClick={() => step(1)} />
             </span>
             <CalendarRangeSwitch mode={mode} date={date} />
   </>
@@ -363,6 +365,21 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week'; date?: stri
       )}
     </PageBody></CalendarLoading.Provider>
   )
+}
+
+/** Days shown (plandem): the Day view's grid widens to 2–7 days side by side, a choice kept on this device. */
+function DayCountItems({ prefs }: { prefs: GridPrefs }) {
+  return DAY_COUNTS.map((n) => (
+    <MenuItem key={n} label={n === 1 ? t('1 day') : t('{n} days', { n })} icon="calendar-days" checked={prefs.dayCount === n} radio data-day-count={n}
+      onSelect={() => act(saveGridPrefs({ ...prefs, dayCount: n }))} />
+  ))
+}
+
+/** The Previous and Next buttons' names: a week, a day, or the days the Day view shows. */
+function stepLabel(dir: 1 | -1, mode: 'day' | 'week', days: number): string {
+  if (mode === 'week') return dir < 0 ? t('Previous week') : t('Next week')
+  if (days === 1) return dir < 0 ? t('Previous day') : t('Next day')
+  return dir < 0 ? t('Previous {n} days', { n: days }) : t('Next {n} days', { n: days })
 }
 
 /**
@@ -459,7 +476,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
     if (editable(task)) startExtend(e, rawMap.get(task.id) ?? task, (patch) => { act(spanWithUndo(task.id, patch)); onSelect(task.id) })
   }
   const header = (d: DayData, part: 'all' | 'head' | 'body') => (
-    <DayHeader key={d.date} part={part} day={d} today={today} tasks={shown} meetings={meetings?.get(d.date) ?? null} prefs={prefs} showName={mode === 'week'} selectedId={selectedId} subMap={subMap} zone={zone}
+    <DayHeader key={d.date} part={part} day={d} today={today} tasks={shown} meetings={meetings?.get(d.date) ?? null} prefs={prefs} showName={dates.length > 1} selectedId={selectedId} subMap={subMap} zone={zone}
       laneTarget={drag?.target?.type === 'lane' && drag.target.date === d.date} onSelect={onSelect} onOpen={onOpen}
       onPointerDown={(e, id) => onDragStart(e, { taskId: id, kind: 'move' })} hueOf={hueOf} projectionHue={projectionHue}
       deadlines={deadlines.get(d.date)} hidden={hidden.get(d.date) ?? 0} gestures={gestures}
@@ -484,7 +501,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
           {spans.length > 0 && (
             <div className="flex">
               {gutter(false)}
-              <Suspense fallback={null}><SpanBand days={dates} spans={spans} today={today} variant={mode === 'day' ? 'day' : 'week'} maxLanes={dates.some((d) => allDayOpen.has(d)) ? Infinity : ALL_DAY_CAP}
+              <Suspense fallback={null}><SpanBand days={dates} spans={spans} today={today} variant={dates.length === 1 ? 'day' : 'week'} maxLanes={dates.some((d) => allDayOpen.has(d)) ? Infinity : ALL_DAY_CAP}
                 selectedId={selectedId} hueOf={hueOf} projectionHue={projectionHue} drags onSelect={onSelect} onOpen={onOpen} stored={(id) => rawMap.get(id)}
                 columnLines className="min-w-0 flex-1 pt-1" /></Suspense>
             </div>

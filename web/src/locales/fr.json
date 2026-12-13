@@ -3575,6 +3575,7 @@
   "Preview of the theme on the week calendar": "Aperçu du thème sur le calendrier de la semaine",
   "Preview · {format}": "Aperçu · {format}",
   "Previous day": "Jour précédent",
+  "Previous {n} days": "{n} jours précédents",
   "Previous day or week": "Jour ou semaine précédents",
   "Previous month": "Mois précédent",
   "Previous project": "Projet précédent",
