@@ -252,12 +252,13 @@ public enum ShellNavStep: String, Codable, CaseIterable, Sendable {
     case replace
 }
 
-/// A tab of the phone's tab bar.
+/// A tab of the phone's tab bar. `projects` only goes to a web app whose `chrome` said `projects`.
 public enum ShellTab: String, Codable, CaseIterable, Sendable {
     case inbox
     case today
     case upcoming
     case search
+    case projects
 }
 
 /// The `tab` intent: the person tapped a tab of the native bar, or held it (`hold`), and the web app does what its own tab does.
@@ -278,9 +279,12 @@ public struct ShellTabPress: Codable, Equatable, Sendable, ContractValidating {
 /// The `navigate` intent: open a route of the web app, a path as `navigated` reports it.
 public struct ShellNavigate: Codable, Equatable, Sendable, ContractValidating {
     public var route: String
+    /// Replace the current history entry instead of adding one (native-tablet-android D3): a second task opened in the detail pane takes the first one's place.
+    public var replace: Bool?
 
-    public init(route: String) {
+    public init(route: String, replace: Bool? = nil) {
         self.route = route
+        self.replace = replace
     }
 
     /// The limits Codable does not check: lengths, patterns, item counts and constants.
@@ -297,12 +301,15 @@ public struct ShellChrome: Codable, Equatable, Sendable, ContractValidating {
     public var add: Bool
     /// The add button adds a task here (not a note): a frame with a native quick-add sheet opens it (native-quick-add D4).
     public var addTask: Bool?
+    /// The bar ends with Projects, and Search is in the page's own header (calm-mobile D2). An older web app says nothing: its bar ends with Search.
+    public var projects: Bool?
 
-    public init(shown: Bool, minimised: Bool, add: Bool, addTask: Bool? = nil) {
+    public init(shown: Bool, minimised: Bool, add: Bool, addTask: Bool? = nil, projects: Bool? = nil) {
         self.shown = shown
         self.minimised = minimised
         self.add = add
         self.addTask = addTask
+        self.projects = projects
     }
 
     /// The limits Codable does not check: lengths, patterns, item counts and constants.
@@ -315,11 +322,14 @@ public struct ShellFrame: Codable, Equatable, Sendable, ContractValidating {
     public var setting: Bool
     public var hosted: Bool
     public var insetBottom: Int?
+    /// The frame draws the sidebar beside the page (native-tablet-android D1): the page leaves out its own sidebar, its drawer and its rail, as `hosted` leaves out the tab bar.
+    public var sidebar: Bool?
 
-    public init(setting: Bool, hosted: Bool, insetBottom: Int? = nil) {
+    public init(setting: Bool, hosted: Bool, insetBottom: Int? = nil, sidebar: Bool? = nil) {
         self.setting = setting
         self.hosted = hosted
         self.insetBottom = insetBottom
+        self.sidebar = sidebar
     }
 
     /// The limits Codable does not check: lengths, patterns, item counts and constants.
@@ -345,7 +355,7 @@ public enum ShellSheet: String, Codable, CaseIterable, Sendable {
 
 /// The `task` intent's arguments, prepared by the view for each action a surface offers (native-today-android D1): the surface sends them as they are.
 public struct ShellTaskIntent: Codable, Equatable, Sendable, ContractValidating {
-    /// What the intent does, each through the function the web app's own row or menu calls: `complete` or `reopen`, `reschedule` (to `date`) or `clear-date`, `priority`, `delete`, `reorder` among the section's rows (`before`/`after`), `fold` a section open or folded (`section`, `open`, `route`), `fold-row` a row's subtasks (`ids`, `open`), `layout` a project's layout (`layout`, `route`), or `sheet` (open a web sheet over the native screen). A string, not a closed list, so a later action in a view does not refuse the view: a shell sends it back as it came, and the web app answers `invalid` to one it does not know.
+    /// What the intent does, each through the function the web app's own row or menu calls: `complete` or `reopen`, `reschedule` (to `date`) or `clear-date`, `priority`, `delete`, `reorder` among the section's rows (`before`/`after`), `fold` a section open or folded (`section`, `open`, `route`), `fold-row` a row's subtasks (`ids`, `open`), `layout` a project's layout (`layout`, `route`), `events` shows (`open` true) or hides the calendar events of the list `view` names (`today`, `upcoming`), or `sheet` (open a web sheet over the native screen). A string, not a closed list, so a later action in a view does not refuse the view: a shell sends it back as it came, and the web app answers `invalid` to one it does not know.
     public var action: String
     public var ids: [String]
     /// `reschedule`: the day, YYYY-MM-DD.
@@ -490,7 +500,7 @@ public struct ShellRowAction: Codable, Equatable, Sendable, ContractValidating {
     }
 }
 
-/// One of a row's facts, in the phone row's order (when, subtasks, repeat, project, labels): its words, their tone, and a project's colour.
+/// One of a row's facts, in the phone row's order (when, deadline, subtasks, repeat, project, labels): its words, their tone, and a project's colour.
 public struct ShellRowFact: Codable, Equatable, Sendable, ContractValidating {
     public var kind: String
     public var text: String
@@ -847,13 +857,16 @@ public struct ShellListWords: Codable, Equatable, Sendable, ContractValidating {
     public var syncing: String
     /// The name of the header's button that opens the menu of places (the web header's ☰); absent, no such button.
     public var drawer: String?
+    /// What Upcoming's week says under the strip when the chosen day has no tasks (calm-mobile); absent, a day without tasks cannot be chosen.
+    public var nothing: String?
 
-    public init(undo: String, menu: String, more: String, syncing: String, drawer: String? = nil) {
+    public init(undo: String, menu: String, more: String, syncing: String, drawer: String? = nil, nothing: String? = nil) {
         self.undo = undo
         self.menu = menu
         self.more = more
         self.syncing = syncing
         self.drawer = drawer
+        self.nothing = nothing
     }
 
     /// The limits Codable does not check: lengths, patterns, item counts and constants.
@@ -864,6 +877,9 @@ public struct ShellListWords: Codable, Equatable, Sendable, ContractValidating {
         guard syncing.utf16.count <= 60 else { throw ContractError.invalid("ShellListWords.syncing") }
         if let v = drawer {
             guard v.utf16.count <= 60 else { throw ContractError.invalid("ShellListWords.drawer") }
+        }
+        if let v = nothing {
+            guard v.utf16.count <= 60 else { throw ContractError.invalid("ShellListWords.nothing") }
         }
     }
 }
@@ -1016,6 +1032,196 @@ public struct ShellListEvent: Codable, Equatable, Sendable, ContractValidating {
     public func validate() throws {
         guard title.utf16.count <= 300 else { throw ContractError.invalid("ShellListEvent.title") }
         guard when.utf16.count <= 60 else { throw ContractError.invalid("ShellListEvent.when") }
+    }
+}
+
+/// An entry of the native sidebar (native-tablet-android D2): the route it opens, its title and icon as the web sidebar draws them, a project's, label's or view's colour (`hue`, `#rrggbb`, as a list's), its open-task count and the count's words, its depth in the project tree, whether it has children folded under it (`folded`, absent for a leaf), and the name a screen reader reads.
+public struct ShellSidebarEntry: Codable, Equatable, Sendable, ContractValidating {
+    public var id: String
+    public var route: String
+    public var title: String
+    public var icon: String?
+    public var hue: String?
+    public var count: Int?
+    public var depth: Int?
+    public var folded: Bool?
+    public var a11y: String
+
+    public init(id: String, route: String, title: String, icon: String? = nil, hue: String? = nil, count: Int? = nil, depth: Int? = nil, folded: Bool? = nil, a11y: String) {
+        self.id = id
+        self.route = route
+        self.title = title
+        self.icon = icon
+        self.hue = hue
+        self.count = count
+        self.depth = depth
+        self.folded = folded
+        self.a11y = a11y
+    }
+
+    /// The limits Codable does not check: lengths, patterns, item counts and constants.
+    public func validate() throws {
+        guard id.utf16.count >= 1 else { throw ContractError.invalid("ShellSidebarEntry.id") }
+        guard id.utf16.count <= 200 else { throw ContractError.invalid("ShellSidebarEntry.id") }
+        guard route.utf16.count >= 1 else { throw ContractError.invalid("ShellSidebarEntry.route") }
+        guard route.utf16.count <= 2000 else { throw ContractError.invalid("ShellSidebarEntry.route") }
+        guard title.utf16.count <= 300 else { throw ContractError.invalid("ShellSidebarEntry.title") }
+        if let v = icon {
+            guard v.utf16.count <= 60 else { throw ContractError.invalid("ShellSidebarEntry.icon") }
+        }
+        if let v = hue {
+            guard v.utf16.count <= 40 else { throw ContractError.invalid("ShellSidebarEntry.hue") }
+        }
+        guard a11y.utf16.count <= 600 else { throw ContractError.invalid("ShellSidebarEntry.a11y") }
+    }
+}
+
+/// A group of the native sidebar: More, Favourites, Projects, Labels or Views, with its title, whether it is folded on this device (absent: it does not fold), and its entries in the web sidebar's order (a folded project's children left out).
+public struct ShellSidebarGroup: Codable, Equatable, Sendable, ContractValidating {
+    public var id: String
+    public var title: String
+    public var folded: Bool?
+    public var entries: [ShellSidebarEntry]
+
+    public init(id: String, title: String, folded: Bool? = nil, entries: [ShellSidebarEntry]) {
+        self.id = id
+        self.title = title
+        self.folded = folded
+        self.entries = entries
+    }
+
+    /// The limits Codable does not check: lengths, patterns, item counts and constants.
+    public func validate() throws {
+        guard id.utf16.count >= 1 else { throw ContractError.invalid("ShellSidebarGroup.id") }
+        guard id.utf16.count <= 60 else { throw ContractError.invalid("ShellSidebarGroup.id") }
+        guard title.utf16.count <= 120 else { throw ContractError.invalid("ShellSidebarGroup.title") }
+        guard entries.count <= 2000 else { throw ContractError.invalid("ShellSidebarGroup.entries") }
+        for item in entries {
+            try item.validate()
+        }
+    }
+}
+
+/// The `sidebar` view (native-tablet-android D2): the primary destinations in the person's order, the groups below them, the selected entry's route, and the menu's entries (New project, Settings). With an encrypted account locked, `locked` is true and only the destinations and their counts are given.
+public struct ShellSidebarView: Codable, Equatable, Sendable, ContractValidating {
+    public var destinations: [ShellSidebarEntry]
+    public var groups: [ShellSidebarGroup]
+    public var selected: String?
+    public var menu: [ShellSidebarEntry]
+    public var locked: Bool?
+
+    public init(destinations: [ShellSidebarEntry], groups: [ShellSidebarGroup], selected: String? = nil, menu: [ShellSidebarEntry], locked: Bool? = nil) {
+        self.destinations = destinations
+        self.groups = groups
+        self.selected = selected
+        self.menu = menu
+        self.locked = locked
+    }
+
+    /// The limits Codable does not check: lengths, patterns, item counts and constants.
+    public func validate() throws {
+        guard destinations.count <= 20 else { throw ContractError.invalid("ShellSidebarView.destinations") }
+        for item in destinations {
+            try item.validate()
+        }
+        guard groups.count <= 8 else { throw ContractError.invalid("ShellSidebarView.groups") }
+        for item in groups {
+            try item.validate()
+        }
+        if let v = selected {
+            guard v.utf16.count <= 2000 else { throw ContractError.invalid("ShellSidebarView.selected") }
+        }
+        guard menu.count <= 8 else { throw ContractError.invalid("ShellSidebarView.menu") }
+        for item in menu {
+            try item.validate()
+        }
+    }
+}
+
+/// The `find` query (app-intents-engine D1): open tasks whose title holds `text`, in a project whose name holds `project`, due on `due`. Each part is optional; none finds nothing.
+public struct ShellFindQuery: Codable, Equatable, Sendable, ContractValidating {
+    public var text: String?
+    public var project: String?
+    public var due: String?
+
+    public init(text: String? = nil, project: String? = nil, due: String? = nil) {
+        self.text = text
+        self.project = project
+        self.due = due
+    }
+
+    /// The limits Codable does not check: lengths, patterns, item counts and constants.
+    public func validate() throws {
+        if let v = text {
+            guard v.utf16.count <= 200 else { throw ContractError.invalid("ShellFindQuery.text") }
+        }
+        if let v = project {
+            guard v.utf16.count <= 200 else { throw ContractError.invalid("ShellFindQuery.project") }
+        }
+        if let v = due {
+            guard v.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil else { throw ContractError.invalid("ShellFindQuery.due") }
+        }
+    }
+}
+
+/// A task the `find` query found: its id, its title, its project's name and its due day.
+public struct ShellFoundTask: Codable, Equatable, Sendable, ContractValidating {
+    public var id: String
+    public var title: String
+    public var project: String?
+    public var due: String?
+
+    public init(id: String, title: String, project: String? = nil, due: String? = nil) {
+        self.id = id
+        self.title = title
+        self.project = project
+        self.due = due
+    }
+
+    /// The limits Codable does not check: lengths, patterns, item counts and constants.
+    public func validate() throws {
+        guard id.utf16.count >= 1 else { throw ContractError.invalid("ShellFoundTask.id") }
+        guard id.utf16.count <= 200 else { throw ContractError.invalid("ShellFoundTask.id") }
+        guard title.utf16.count <= 4000 else { throw ContractError.invalid("ShellFoundTask.title") }
+        if let v = project {
+            guard v.utf16.count <= 200 else { throw ContractError.invalid("ShellFoundTask.project") }
+        }
+        if let v = due {
+            guard v.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil else { throw ContractError.invalid("ShellFoundTask.due") }
+        }
+    }
+}
+
+/// The `find` query's answer: at most 20 open tasks, by due day then title. `locked`: the account is locked, so nothing was read.
+public struct ShellFound: Codable, Equatable, Sendable, ContractValidating {
+    public var tasks: [ShellFoundTask]
+    public var locked: Bool?
+
+    public init(tasks: [ShellFoundTask], locked: Bool? = nil) {
+        self.tasks = tasks
+        self.locked = locked
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case tasks
+        case locked
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        tasks = try values.decode([ShellFoundTask].self, forKey: .tasks)
+        locked = (try? values.decodeIfPresent(Bool.self, forKey: .locked)) == true ? true : nil
+    }
+
+    /// The limits Codable does not check: lengths, patterns, item counts and constants.
+    public func validate() throws {
+        guard tasks.count <= 20 else { throw ContractError.invalid("ShellFound.tasks") }
+        for item in tasks {
+            try item.validate()
+        }
+        if let v = locked {
+            guard v == true else { throw ContractError.invalid("ShellFound.locked") }
+        }
     }
 }
 
@@ -1198,15 +1404,16 @@ public struct ShellQuickAddOption: Codable, Equatable, Sendable, ContractValidat
     }
 }
 
-/// Which tool: the date menu, priority, project or label.
+/// Which tool: the date menu, priority, project, label or reminder (contract 2: the web app sends `reminder` only to a shell of contract version 2 or later).
 public enum ShellQuickAddToolId: String, Codable, CaseIterable, Sendable {
     case date
     case priority
     case project
     case label
+    case reminder
 }
 
-/// A tool of the sheet's tool row (date, priority, project, label): its name, the part of the line an option's `insert` replaces, and its options.
+/// A tool of the sheet's tool row (date, reminder, priority, project, label): its name, the part of the line an option's `insert` replaces, and its options.
 public struct ShellQuickAddTool: Codable, Equatable, Sendable, ContractValidating {
     public var id: ShellQuickAddToolId
     public var label: String
@@ -1324,7 +1531,7 @@ public struct ShellQuickAddPreview: Codable, Equatable, Sendable, ContractValida
         for item in dates {
             try item.validate()
         }
-        guard tools.count <= 4 else { throw ContractError.invalid("ShellQuickAddPreview.tools") }
+        guard tools.count <= 8 else { throw ContractError.invalid("ShellQuickAddPreview.tools") }
         for item in tools {
             try item.validate()
         }
@@ -1359,6 +1566,21 @@ public struct ShellQuickAdd: Codable, Equatable, Sendable, ContractValidating {
                 guard item.utf16.count <= 4000 else { throw ContractError.invalid("ShellQuickAdd.lines") }
             }
         }
+    }
+}
+
+/// The `shortcut` intent: a key command of the shell (the iPad's shortcut overlay) runs the page's shortcut with this registry id (`web/src/lib/shortcuts.ts`), as its own key would.
+public struct ShellShortcut: Codable, Equatable, Sendable, ContractValidating {
+    public var id: String
+
+    public init(id: String) {
+        self.id = id
+    }
+
+    /// The limits Codable does not check: lengths, patterns, item counts and constants.
+    public func validate() throws {
+        guard id.utf16.count <= 64 else { throw ContractError.invalid("ShellShortcut.id") }
+        guard id.range(of: "^[a-z]+\\.[a-z-]+$", options: .regularExpression) != nil else { throw ContractError.invalid("ShellShortcut.id") }
     }
 }
 

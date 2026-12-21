@@ -19,7 +19,7 @@ import { AppearanceSection, SidebarSection, TaskDetailsSection } from './Appeara
 import { BackupsPanel } from './BackupsPanel'
 import { AddPositionSection, QuickAddSettingsSection } from './QuickAddSettings'
 import { QuickAddNotificationSection } from './QuickAddNotificationSettings'
-import { DefaultRemindersSection } from './DefaultRemindersSettings'
+import { DefaultRemindersSection, ReminderCardsSection, ReminderSoundSection } from './DefaultRemindersSettings'
 import { RoutineRunsSection } from './routines/RoutineRunsSection'
 import { VoiceSettingsSection } from './VoiceSettings'
 import { CalendarSettingsSection } from './CalendarSettings'
@@ -36,6 +36,7 @@ import { LinkedAccountsPanel, SsoPanel } from './SsoPanel'
 import { ProjectInvitePolicyPanel } from './ProjectInvitePolicyPanel'
 import { MfaPolicyPanel, TwoFactorPanel } from './TwoFactorPanel'
 import { EncryptionPanel } from './EncryptionPanel'
+import { AppLockSection } from './AppLockSettings'
 import { AboutSection } from './AboutSection'
 import { TokensSection } from './TokensSection'
 import { WebhooksPanel } from './WebhooksPanel'
@@ -47,7 +48,7 @@ import { BriefingSection, DayPartsSection, FocusSection, KeyboardSection, Langua
 import { PrioritiesSection } from './PrioritiesSettings'
 import { TasksSection } from './TasksSettings'
 import { AppLinksSection } from './AppLinksSettings'
-import { DailyNotesSection } from './DailyNotesSettings'
+import { DailyNotesSection, ResurfaceSection } from './DailyNotesSettings'
 // Daily notes (daily-notes): loaded when the page opens.
 import { ClosedListSection } from './ClosedListSettings'
 import { AutoArchiveSection } from './ProjectsSettings'
@@ -63,13 +64,14 @@ import { BrandingPanel } from './BrandingPanel'
 import { YourDataSection } from './DataSettings'
 import { SessionPanel } from './AccountSettings'
 import { AppSessions } from './AppSessions'
+import { ConnectAppRow } from './ConnectApp'
 import { ConnectedApps } from './ConnectedApps'
 import { InvitationsPanel } from './MemberInvitations'
 import { ServerArchivePanel } from './ServerArchivePanel'
 import { WorkspacesSettings } from './WorkspacesSettings'
 import { demoFeatures, joinList, type SettingsPage, type SettingsSection } from './settingsSections'
 
-// Settings → Integrations → Assistant (in-app-assistant): part of the lazy assistant code.
+// Settings → AI → Assistant (in-app-assistant): part of the lazy assistant code.
 const AssistantSettingsSection = lazy(() => import('./assistant/AssistantSettings'))
 // Settings → Server → Backups → Database storage (op-log-compaction): owner only, loaded with the page.
 // Settings → Notifications → Location reminders (location-reminders D4): loaded with the page.
@@ -92,8 +94,10 @@ const PAGES: Record<string, (p: PageProps) => ReactNode> = {
         </DemoDisabled>
       </Anchor>
       <Anchor id="encryption"><DemoDisabled on={demo}><EncryptionPanel /></DemoDisabled></Anchor>
+      {/* The Android app's lock (android-app-lock): only where the shell offers it, and never demo-disabled (it is the phone's). */}
+      <AppLockSection />
       <Anchor id="sessions">
-        <SessionPanel onLogout={onLogout}><AppSessions /><ConnectedApps /></SessionPanel>
+        <SessionPanel onLogout={onLogout}><AppSessions /><ConnectedApps /><ConnectAppRow /></SessionPanel>
         <ActivityPanel />
       </Anchor>
     </>
@@ -101,18 +105,19 @@ const PAGES: Record<string, (p: PageProps) => ReactNode> = {
   'account/invitations': ({ demo }) => <Anchor id="invitations"><DemoDisabled on={demo}><InvitationsPanel /></DemoDisabled></Anchor>,
   'general/start': () => <><StartViewSection /><BriefingSection /><DayPartsSection /><ClosedListSection /></>,
   'general/keyboard': () => <KeyboardSection />,
-  'general/focus': () => <FocusSection />,
+  'features/focus': () => <FocusSection />,
   'general/priorities': () => <PrioritiesSection />,
   'general/tasks': () => <TasksSection />,
-  'general/notes': () => <DailyNotesSection />,
-  'general/maps': () => <MapsUserSection />,
+  'features/notes': () => <><DailyNotesSection /><ResurfaceSection /></>,
+  'features/maps': () => <MapsUserSection />,
+  'features/all': ({ user }) => <FeaturesSettings isOwner={user.role === 'owner'} />,
   // Settings → Language and region (settings-calm D2): the language, the formats and the calendar grid on one page.
-  'language/language': () => <><LanguageSection /><DateTimeSection /><CalendarSettingsSection /></>,
+  'account/language': () => <><LanguageSection /><DateTimeSection /><CalendarSettingsSection /></>,
   // The phone UI's switch sits with how the app looks; it shows only on a phone (phone-ui-trial D3).
   'appearance/theme': ({ user }) => <AppearanceSection author={user.name || user.email} />,
   'appearance/layout': () => <><SidebarSection /><TaskDetailsSection /></>,
   // Default reminders touch no server feature, so they stay usable on the demo (default-reminders D8).
-  'notifications/reminders': () => <DefaultRemindersSection />,
+  'notifications/reminders': () => <><DefaultRemindersSection /><ReminderSoundSection /><ReminderCardsSection /></>,
   'notifications/push': ({ demo }) => <><DemoDisabled on={demo}><NotificationsSettings /></DemoDisabled><Suspense fallback={null}><LocationRemindersSection /></Suspense><AppBadgeSection /><RoutineRunsSection /></>,
   'notifications/channels': ({ user, demo }) => <DemoDisabled on={demo}><NotificationChannelsCard isOwner={user.role === 'owner'} /></DemoDisabled>,
   'notifications/digest': ({ demo }) => <DemoDisabled on={demo}><DigestCard /></DemoDisabled>,
@@ -124,18 +129,16 @@ const PAGES: Record<string, (p: PageProps) => ReactNode> = {
   'integrations/calendars': ({ user, demo }) => <DemoDisabled on={demo}><CalendarsSettings isOwner={user.role === 'owner'} email={user.email} /></DemoDisabled>,
   'integrations/issues': ({ user, demo }) => <DemoDisabled on={demo}><IssuesPanel isOwner={user.role === 'owner'} /></DemoDisabled>,
   'integrations/webhooks': ({ user, demo, hosted }) => <DemoDisabled on={demo}><WebhooksPanel isOwner={user.role === 'owner' && !hosted} /></DemoDisabled>,
-  'ai/tokens': ({ demo }) => <DemoDisabled on={demo}><TokensSection /></DemoDisabled>,
+  'integrations/tokens': ({ user, demo, hosted }) => <DemoDisabled on={demo}><TokensSection isOwner={user.role === 'owner' && !hosted} /></DemoDisabled>,
+  // ai-settings-clarity D2: this device's switches close the Assistant page.
   'ai/assistant': ({ user, demo, hosted }) => (
     <Anchor id="ai"><DemoDisabled on={demo}><Suspense fallback={null}><AssistantSettingsSection isOwner={user.role === 'owner' && !hosted} part="assistant" /></Suspense></DemoDisabled></Anchor>
   ),
   'ai/routines': ({ user, demo, hosted }) => (
     <DemoDisabled on={demo}><Suspense fallback={null}><AssistantSettingsSection isOwner={user.role === 'owner' && !hosted} part="routines" /></Suspense></DemoDisabled>
   ),
-  'ai/device': ({ user, demo, hosted }) => (
-    <DemoDisabled on={demo}><Suspense fallback={null}><AssistantSettingsSection isOwner={user.role === 'owner' && !hosted} part="device" /></Suspense></DemoDisabled>
-  ),
   'integrations/app-links': () => <AppLinksSection />,
-  'ai/mcp': ({ user, demo, hosted }) => <DemoDisabled on={demo}><AssistantsPanel isOwner={user.role === 'owner' && !hosted} /></DemoDisabled>,
+  'ai/apps': ({ user, demo, hosted }) => <DemoDisabled on={demo}><AssistantsPanel isOwner={user.role === 'owner' && !hosted} /></DemoDisabled>,
   'ai/agents': ({ user, demo, hosted }) => <DemoDisabled on={demo}><AgentAccountsPage isOwner={user.role === 'owner' && !hosted} /></DemoDisabled>,
   'people/users': ({ user, demo }) => <><ConfigWarningsNotice user={user} /><DemoDisabled on={demo}><AdministrationSections user={user} /></DemoDisabled></>,
   'people/access-policies': ({ demo }) => <Anchor id="access-policies"><DemoDisabled on={demo}><MfaPolicyPanel /><ProjectInvitePolicyPanel /></DemoDisabled></Anchor>,
@@ -164,8 +167,6 @@ function SectionCards({ section, user, onLogout, demo, hosted }: { section: Sett
       return <WorkspacesSettings user={user} />
     case 'about':
       return <AboutSection user={user} />
-    case 'features':
-      return <FeaturesSettings />
     case 'data':
       return <><YourDataSection demo={demo} isOwner={user.role === 'owner'} /><Anchor id="projects"><AutoArchiveSection /></Anchor></>
     default: {
